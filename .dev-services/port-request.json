@@ -1,0 +1,9 @@
+{
+  "projectId": "casual-record",
+  "root": "D:\\ai\\casual_record",
+  "services": [
+    { "id": "web", "ports": [{ "name": "http" }] },
+    { "id": "desktop", "ports": [{ "name": "http" }] }
+  ],
+  "ttlSeconds": 900
+}

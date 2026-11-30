@@ -1,0 +1,142 @@
+  const key = 'casual-record.preview-theme';
+  const escape = async () => {
+    for (const type of ['keyDown','keyUp']) await call('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await pause(100);
+  };
+  const openThemes = async () => {
+    await click('button[aria-label="更换主题"]');
+    await expect("Boolean(document.querySelector('.theme-dialog[open]'))", 'Theme dialog did not open');
+  };
+  const inspect = selector => evaluate(`(() => {const e=document.querySelector(${JSON.stringify(selector)}),s=getComputedStyle(e);return {background:s.backgroundColor,color:s.color,border:s.borderColor,shadow:s.boxShadow};})()`);
+  const contrast = (color, background) => {
+    const luminance = text => text.match(/[\d.]+/g).slice(0,3).map(Number).map(v => v / 255).map(v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
+    const a=luminance(color),b=luminance(background);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+  };
+  assert.equal(await evaluate('document.documentElement.dataset.theme'),'obsidian');
+  await call('Emulation.setDeviceMetricsOverride',{width:880,height:650,deviceScaleFactor:1,mobile:false});
+  const bottom=await evaluate(`(() => {const buttons=[...document.querySelectorAll('.sidebar-bottom .nav-item')],sidebar=document.querySelector('.sidebar').getBoundingClientRect();return {names:buttons.map(b=>b.textContent),y:buttons.map(b=>b.getBoundingClientRect().y),gap:sidebar.bottom-buttons.at(-1).getBoundingClientRect().bottom};})()`);
+  assert.deepEqual(bottom.names,['更换主题','关于轻录']);assert(bottom.y[0]<bottom.y[1]);assert(bottom.gap<=8,JSON.stringify(bottom));
+  passed('Theme action sits above About at the bottom of the sidebar');
+  await openThemes();
+  assert.equal(await evaluate('document.querySelectorAll(".theme-choice input[type=radio]").length'),5);
+  const colors = new Map();
+  for (const [id,name,appearance] of [['obsidian','曜石黑','dark'],['paper','雾白','light'],['dusk','暮蓝','dark'],['sand','暖砂','dark'],['apollo','APOLLO · 太阳神','dark']]) {
+    await click(`.theme-choice:has(input[value="${id}"])`);
+    await expect(`document.documentElement.dataset.theme === ${JSON.stringify(id)}`,`Theme ${id} not applied`);
+    assert.equal(await evaluate(`localStorage.getItem(${JSON.stringify(key)}) ?? 'obsidian'`),id);
+    assert.equal(await evaluate(`document.querySelector('.theme-choice input:checked').value`),id);
+    assert.equal(await evaluate(`getComputedStyle(document.documentElement).colorScheme`),appearance);
+    assert.equal(await evaluate('document.querySelectorAll(".apollo-dial").length'),id === 'apollo' ? 1 : 0,'Solar dial must only be mounted for APOLLO');
+    const dialog=await inspect('.theme-dialog'),surface=await inspect('.format-card');
+    assert.equal(dialog.background,surface.background);assert(contrast(dialog.color,dialog.background)>=7,JSON.stringify(dialog));
+    const desc=await inspect('.theme-choice-description');assert(contrast(desc.color,dialog.background)>=4.5,JSON.stringify(desc));
+    const windowColor=await inspect('.app-shell');colors.set(id,windowColor.background);
+    assert.equal(await evaluate('getComputedStyle(document.documentElement).backgroundColor'),'rgba(0, 0, 0, 0)');
+    assert.equal(await evaluate('getComputedStyle(document.body).backgroundColor'),'rgba(0, 0, 0, 0)');
+    assert((await evaluate('getComputedStyle(document.querySelector(".app-shell")).clipPath')).includes('12px'));
+    await pause(200);
+    const cards=await evaluate(`([...document.querySelectorAll('.theme-choice')].map(e=>({name:e.textContent,bg:getComputedStyle(e).backgroundColor,surface:getComputedStyle(e).getPropertyValue('--surface'),hover:e.matches(':hover')})))`);
+    report.themeCards ??= {}; report.themeCards[id]=cards;
+    if (id === 'apollo') {
+      const previews=await evaluate(`[...document.querySelectorAll('.theme-preview')].map(e=>({id:e.dataset.theme,color:getComputedStyle(e.querySelector('.theme-preview-sidebar i')).backgroundColor}))`);
+      assert.deepEqual(previews.map(e=>e.color),['rgb(237, 237, 237)','rgb(60, 78, 104)','rgb(168, 199, 250)','rgb(217, 189, 135)','rgb(27, 27, 27)'],'APOLLO must not recolor other themes in the picker');
+    }
+    const image=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+    await writeFile(path.join(output,`theme-${id}.png`),Buffer.from(image.data,'base64'));
+    await escape();
+    assert(await evaluate('document.activeElement?.getAttribute("aria-label")==="更换主题"'),'Focus did not return to theme action');
+    if (id === 'apollo') {
+      const solar=await evaluate(`(() => {
+        const style=selector=>getComputedStyle(document.querySelector(selector));
+        const header=style('.app-header'),toolbar=style('.record-toolbar'),timer=style('.timer-value'),rec=style('.record-button'),mode=style('.capture-mode.selected'),brand=style('.brand-mark'),sun=style('.theme-preview-sun'),nav=style('.sidebar nav .nav-item.active'),text=style('.check-setting');
+        const pseudo=(selector,part)=>getComputedStyle(document.querySelector(selector),part);
+        return {canvas:style('.app-shell').backgroundColor,surface:style('.format-card').backgroundColor,gold:style('.brand-mark > span').borderTopColor,goldEdge:style('.apollo-dial-arc').stroke,headerImage:header.backgroundImage,toolbarImage:toolbar.backgroundImage,timer:timer.color,record:rec.color,recordShadow:rec.boxShadow,recordBorder:rec.borderTopWidth,mode:mode.backgroundColor,modeColor:mode.color,modeImage:mode.backgroundImage,brand:brand.backgroundColor,sun:sun.backgroundImage,nav:nav.color,text:text.color,active:document.querySelector('.capture-mode.selected').getAttribute('aria-pressed'),ticks:document.querySelectorAll('.apollo-dial-ticks path').length,dialPointer:style('.apollo-dial').pointerEvents,rayPattern:pseudo('.brand-mark','::before').backgroundImage,modeMarker:pseudo('.capture-mode.selected','::after').width,navMarker:pseudo('.sidebar nav .nav-item.active','::before').width,navBorder:style('.sidebar nav .nav-item.active').borderTopColor,corner:pseudo('.format-card','::after').width};
+      })()`);
+      assert.equal(solar.headerImage,'none');assert.equal(solar.toolbarImage,'none');assert.equal(solar.timer,'rgb(222, 222, 220)');assert.equal(solar.record,solar.timer);assert.equal(solar.text,solar.timer);
+      assert.equal(solar.canvas,'rgb(8, 8, 8)');assert.equal(solar.surface,'rgb(22, 22, 22)');assert.equal(solar.gold,'rgb(224, 182, 77)');assert.equal(solar.goldEdge,'rgb(199, 155, 56)');assert(contrast(solar.goldEdge,solar.canvas)>=7);
+      assert.equal(solar.mode,'rgb(27, 27, 27)');assert.equal(solar.modeColor,'rgb(236, 236, 234)');assert.equal(solar.nav,solar.modeColor);assert.equal(solar.modeImage,'none');assert.equal(solar.brand,'rgb(0, 0, 0)');assert.equal(solar.sun,'none');assert.equal(solar.recordShadow,'none');assert.equal(solar.recordBorder,'1px');assert.equal(solar.active,'true');
+      assert.equal(solar.ticks,12);assert.equal(solar.dialPointer,'none');assert(solar.rayPattern.includes('repeating-conic-gradient'));assert.equal(solar.modeMarker,'20px');assert.equal(solar.navMarker,'2px');assert.equal(solar.navBorder,'rgba(0, 0, 0, 0)');assert.equal(solar.corner,'7px');
+      report.apollo=solar;
+      const layers=await evaluate(`(() => {
+        const style=selector=>getComputedStyle(document.querySelector(selector));
+        const line=getComputedStyle(document.querySelector('.section-heading > span:first-of-type'),'::before');
+        const outputLine=getComputedStyle(document.querySelector('.output-location'),'::before');
+        return {workspace:style('.app-shell').backgroundColor,panel:style('.capture-options').backgroundColor,card:style('.format-card').backgroundColor,control:style('kbd').backgroundColor,checkbox:style('.check-setting input').accentColor,line:line.backgroundColor,lineWidth:line.width,outputLine:outputLine.backgroundColor,outputWidth:outputLine.width};
+      })()`);
+      assert.equal(layers.panel,layers.card);assert.equal(layers.control,'rgb(32, 32, 32)');assert.equal(layers.checkbox,solar.gold);assert.equal(layers.line,solar.gold);assert.equal(layers.lineWidth,'44px');assert.equal(layers.outputLine,solar.gold);assert.equal(layers.outputWidth,'28px');
+      const level=color=>Number(color.match(/\d+/)[0]);assert(level(layers.workspace)<level(layers.panel)&&level(layers.panel)<level(layers.control),'Content, panels and controls must have distinct black levels');
+      await click('.capture-options .check-setting:first-child label');
+      await expect('!document.querySelector(".capture-options input").checked','Gold checkbox label did not toggle');
+      await click('.capture-options .check-setting:first-child label');
+      await expect('document.querySelector(".capture-options input").checked','Gold checkbox did not restore');
+      report.apolloLayers=layers;
+      const screen=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+      await writeFile(path.join(output,'theme-apollo-workspace.png'),Buffer.from(screen.data,'base64'));
+      for (const [width,height] of [[740,600],[390,650]]) {
+        await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+        const fits=await evaluate(`(() => {const button=document.querySelector('.record-button').getBoundingClientRect(),dial=document.querySelector('.apollo-dial').getBoundingClientRect();return document.documentElement.scrollWidth<=innerWidth && button.left>=0 && button.right<=innerWidth && dial.width>0 && dial.left>=button.left-2 && dial.right<=button.right+2 && dial.top>=button.top-2 && dial.bottom<=button.bottom+2;})()`);
+        assert(fits,`APOLLO dial or toolbar overflows at ${width}px`);
+        const compact=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+        await writeFile(path.join(output,`theme-apollo-${width}.png`),Buffer.from(compact.data,'base64'));
+      }
+      await call('Emulation.setDeviceMetricsOverride',{width:880,height:650,deviceScaleFactor:1,mobile:false});
+      await click('.capture-mode:nth-child(2)');
+      await expect('document.querySelector(".capture-mode:nth-child(2)").getAttribute("aria-pressed") === "true"','APOLLO mode styling blocked selection');
+      await click('.capture-mode:first-child');
+      await click('button[aria-label="声音"]');
+      await expect('document.querySelector("main").getAttribute("aria-label") === "声音"','APOLLO audio navigation failed');
+      const audio=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+      await writeFile(path.join(output,'theme-apollo-audio.png'),Buffer.from(audio.data,'base64'));
+      await click('button[aria-label="录制"]');
+    }
+    await click('#format-title .section-button:nth-of-type(2)');
+    const settings=await inspect('.settings-dialog');assert.equal(settings.background,dialog.background);
+    if (id === 'apollo') {
+      const action=await inspect('.settings-dialog .primary-button');assert.equal(action.background,'rgb(32, 32, 32)');assert(contrast(action.color,action.background)>=7);
+      const screen=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+      await writeFile(path.join(output,'theme-apollo-settings.png'),Buffer.from(screen.data,'base64'));
+    }
+    await click('.settings-dialog .secondary-button');
+    assert.equal(await evaluate('document.documentElement.dataset.theme'),id,'Output reset must not reset theme');
+    await click('.settings-dialog .dropdown-trigger');
+    const menu=await inspect('.settings-dialog .dropdown-menu');assert.equal(menu.background,dialog.background);
+    assert(contrast(menu.color,menu.background)>=4.5);
+    await escape();await click('.settings-dialog .primary-button');
+    const target=await evaluate(`(()=>{const r=document.querySelector('button[aria-label="切换系统声音"]').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+    await call('Input.dispatchMouseEvent',{type:'mouseMoved',...target});
+    await expect('Boolean(document.querySelector(".hint"))','Theme hint did not appear');
+    const hint=await inspect('.hint');assert(contrast(hint.color,hint.background)>=7);assert.equal(await evaluate('getComputedStyle(document.querySelector(".hint")).pointerEvents'),'none');
+    await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:350,y:160});
+    passed(`${name}: page/dialog/dropdown/hint use the palette, contrast is readable, output reset leaves theme unchanged`);
+    await openThemes();
+  }
+  assert.equal(new Set(colors.values()).size,5,'Theme canvases must differ');
+  await click('.theme-choice:has(input[value="paper"])');
+  for(const type of ['keyDown','keyUp']) await call('Input.dispatchKeyEvent',{type,key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+  await expect('document.documentElement.dataset.theme === "dusk"','Arrow key did not select next radio');
+  assert(await evaluate('Boolean(document.querySelector(".theme-dialog[open]"))'),'Keyboard radio selection must not dismiss the theme dialog');
+  await click('.theme-choice:has(input[value="apollo"])');
+  await expect('document.documentElement.dataset.theme === "apollo" && localStorage.getItem("casual-record.preview-theme") === "apollo"','APOLLO selection was not saved before reload');
+  await escape();
+  await call('Page.reload');
+  await expect('document.documentElement?.dataset.theme === "apollo" && document.querySelector(".save-state")?.textContent.includes("浏览器预览")','APOLLO did not persist on reload');
+  passed('Theme radios support arrow-key selection and browser reload restores the saved choice');
+  await openThemes();
+  await call('Input.dispatchMouseEvent',{type:'mousePressed',x:10,y:10,button:'left',clickCount:1});
+  await call('Input.dispatchMouseEvent',{type:'mouseReleased',x:10,y:10,button:'left',clickCount:1});
+  await expect('!document.querySelector(".theme-dialog[open]")','Outside click did not close theme panel');
+  assert(await evaluate('document.activeElement?.getAttribute("aria-label")==="更换主题"'));
+  await openThemes();await click('.theme-dialog .icon-button');
+  await expect('!document.querySelector(".theme-dialog[open]")','Close button did not close theme panel');
+  passed('Theme dialog supports Escape, outside click and close button, restoring focus');
+  for(const [width,height] of [[740,600],[390,650]]) {
+    await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+    await openThemes();
+    assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false);
+    const fits=await evaluate('(()=>{const e=document.querySelector(".theme-dialog"),r=e.getBoundingClientRect();return e.scrollWidth<=e.clientWidth+1&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})()');assert(fits);
+    await escape();
+  }
+  passed('Theme panel fits desktop minimum and narrow preview without horizontal overflow');
+  await evaluate(`localStorage.setItem(${JSON.stringify(key)},'invalid-theme')`);
+  await call('Page.reload');await expect('document.documentElement?.dataset.theme === "obsidian" && document.querySelector(".save-state")?.textContent.includes("浏览器预览")','Unknown stored theme did not fall back');
+  passed('Unknown stored browser theme falls back to the default');

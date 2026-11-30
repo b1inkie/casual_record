@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "casual-record",
+  "name": "轻录 · Casual Record",
+  "root": "D:\\ai\\casual_record",
+  "services": [
+    {
+      "id": "web",
+      "name": "网页开发预览（热更新）",
+      "cwd": ".",
+      "program": "C:\\Program Files\\nodejs\\node.exe",
+      "args": [
+        ".dev-services/start.mjs",
+        "--service", "web",
+        "--port", "${ports.http}",
+        "--instance", "${instanceId}"
+      ],
+      "ports": [
+        { "name": "http", "preferred": 3000, "onConflict": "allocate" }
+      ]
+    },
+    {
+      "id": "desktop",
+      "name": "桌面开发预览（React 热更新）",
+      "cwd": ".",
+      "program": "C:\\Program Files\\nodejs\\node.exe",
+      "args": [
+        ".dev-services/start.mjs",
+        "--service", "desktop",
+        "--port", "${ports.http}",
+        "--instance", "${instanceId}"
+      ],
+      "ports": [
+        { "name": "http", "preferred": 3001, "onConflict": "allocate" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,239 @@
+:root, [data-theme="obsidian"] {
+  color-scheme: dark;
+  --text-primary: #ededed;
+  --text-strong: #dedede;
+  --text-secondary: #b0b0b0;
+  --text-muted: #969696;
+  --text-faint: #727272;
+  --canvas: #111111;
+  --chrome: #0d0d0d;
+  --sidebar: #0e0e0e;
+  --toolbar: #121212;
+  --surface: #171717;
+  --surface-raised: #1f1f1f;
+  --surface-hover: #272727;
+  --surface-active: #222222;
+  --border: #282828;
+  --border-strong: #383838;
+  --border-hover: #4a4a4a;
+  --border-selected: #5a5a5a;
+  --accent: #ededed;
+  --accent-hover: #ffffff;
+  --on-accent: #171717;
+  --focus: #aaaaaa;
+  --focus-soft: #ffffff24;
+  --switch-off: #3b3b3b;
+  --switch-knob: #929292;
+  --record: #ed918c;
+  --record-border: #af4f4a;
+  --record-wash: #ed706909;
+  --record-core-border: #ed706922;
+  --record-core-wash: #ed70690b;
+  --danger-text: #e4a29b;
+  --danger-border: #6c3b37;
+  --danger-input: #b57069;
+  --danger-surface: #261b1b;
+  --close-hover: #c42b1c;
+  --close-active: #b32a1b;
+  --on-danger: #ffffff;
+  --shadow: #00000099;
+  --popup-shadow: #000000aa;
+  --small-shadow: #00000033;
+  --backdrop: #00000088;
+  --scrollbar: #444444;
+}
+
+[data-theme="paper"] {
+  color-scheme: light;
+  --text-primary: #242831;
+  --text-strong: #303540;
+  --text-secondary: #535d6a;
+  --text-muted: #626c79;
+  --text-faint: #7c8591;
+  --canvas: #f6f7f9;
+  --chrome: #ffffff;
+  --sidebar: #f0f2f5;
+  --toolbar: #fafbfc;
+  --surface: #ffffff;
+  --surface-raised: #f0f2f5;
+  --surface-hover: #e5e9ef;
+  --surface-active: #e8ecf2;
+  --border: #dde1e7;
+  --border-strong: #cbd1da;
+  --border-hover: #a9b2c1;
+  --border-selected: #707d90;
+  --accent: #3c4e68;
+  --accent-hover: #293a53;
+  --on-accent: #ffffff;
+  --focus: #526780;
+  --focus-soft: #52678024;
+  --switch-off: #c9cfd8;
+  --switch-knob: #ffffff;
+  --record: #b63c36;
+  --record-border: #c95049;
+  --record-wash: #c9504909;
+  --record-core-border: #c9504922;
+  --record-core-wash: #c950490b;
+  --danger-text: #ac342c;
+  --danger-border: #e1aba6;
+  --danger-input: #bb4b42;
+  --danger-surface: #fcecea;
+  --shadow: #22304724;
+  --popup-shadow: #22304729;
+  --small-shadow: #22304718;
+  --backdrop: #25314755;
+  --scrollbar: #b8c0cc;
+}
+
+[data-theme="dusk"] {
+  color-scheme: dark;
+  --text-primary: #e6edf7;
+  --text-strong: #d8e3f2;
+  --text-secondary: #a9b9cf;
+  --text-muted: #92a5bf;
+  --text-faint: #6c809c;
+  --canvas: #121925;
+  --chrome: #0f1520;
+  --sidebar: #101723;
+  --toolbar: #131c2a;
+  --surface: #192435;
+  --surface-raised: #202e42;
+  --surface-hover: #2a3a51;
+  --surface-active: #243349;
+  --border: #2a384b;
+  --border-strong: #3a4c65;
+  --border-hover: #4e6584;
+  --border-selected: #6987b0;
+  --accent: #a8c7fa;
+  --accent-hover: #c4d9ff;
+  --on-accent: #14243b;
+  --focus: #9bbbee;
+  --focus-soft: #a8c7fa24;
+  --switch-off: #3d4d65;
+  --switch-knob: #94a7c2;
+  --scrollbar: #475d7b;
+}
+
+[data-theme="sand"] {
+  color-scheme: dark;
+  --text-primary: #eee6d8;
+  --text-strong: #e4d9c6;
+  --text-secondary: #bdb09b;
+  --text-muted: #a99b85;
+  --text-faint: #857863;
+  --canvas: #1c1914;
+  --chrome: #16130f;
+  --sidebar: #191510;
+  --toolbar: #1e1a14;
+  --surface: #262118;
+  --surface-raised: #30291e;
+  --surface-hover: #3b3225;
+  --surface-active: #342c20;
+  --border: #3a3226;
+  --border-strong: #4d4231;
+  --border-hover: #66573f;
+  --border-selected: #8c7653;
+  --accent: #d9bd87;
+  --accent-hover: #edcf98;
+  --on-accent: #2c2315;
+  --focus: #d4b77e;
+  --focus-soft: #d9bd8724;
+  --switch-off: #534735;
+  --switch-knob: #ac997a;
+  --scrollbar: #64543d;
+}
+
+/* APOLLO: true black and silver, with distinct gold reserved for fine inlays. */
+[data-theme="apollo"] {
+  color-scheme: dark;
+  --text-primary: #ececea;
+  --text-strong: #dededc;
+  --text-secondary: #b4b4b1;
+  --text-muted: #999996;
+  --text-faint: #757570;
+  --canvas: #080808;
+  --chrome: #000000;
+  --sidebar: #040404;
+  --toolbar: #101010;
+  --surface: #161616;
+  --surface-raised: #202020;
+  --surface-hover: #292929;
+  --surface-active: #1b1b1b;
+  --border: #303030;
+  --border-strong: #414141;
+  --border-hover: #8c6c28;
+  --border-selected: #c79b38;
+  --accent: #e0b64d;
+  --accent-hover: #efca6b;
+  --on-accent: #080808;
+  --focus: #e0b64d;
+  --focus-soft: #e0b64d24;
+  --switch-off: #3c3d3d;
+  --switch-knob: #92938f;
+  --record: #dededc;
+  --record-border: #c79b38;
+  --record-wash: transparent;
+  --record-core-border: #343536;
+  --record-core-wash: transparent;
+  --danger-text: #e4a29b;
+  --danger-border: #6c3b37;
+  --danger-input: #b57069;
+  --danger-surface: #261b1b;
+  --close-hover: #c42b1c;
+  --close-active: #b32a1b;
+  --shadow: #00000099;
+  --popup-shadow: #000000aa;
+  --small-shadow: #00000033;
+  --backdrop: #00000088;
+  --scrollbar: #494a48;
+}
+
+/* A solar-instrument signature: short inlays, engraved rays and one precision dial. */
+:root[data-theme="apollo"] .app-header { position: relative; }
+:root[data-theme="apollo"] .app-header::after { content: ""; position: absolute; left: 22px; bottom: -1px; width: 34px; height: 1px; background: var(--accent); pointer-events: none; }
+:root[data-theme="apollo"] .brand-mark,
+:root[data-theme="apollo"] .about-mark { position: relative; background: var(--chrome); box-shadow: none; }
+:root[data-theme="apollo"] .brand-mark::before,
+:root[data-theme="apollo"] .about-mark::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: repeating-conic-gradient(from -1deg, var(--accent) 0deg 2deg, transparent 2deg 45deg); mask: radial-gradient(circle closest-side, transparent 66%, #000 70% 94%, transparent 98%); pointer-events: none; }
+:root[data-theme="apollo"] .brand-mark > span,
+:root[data-theme="apollo"] .about-mark > span { border-color: var(--accent); border-width: 1px; }
+:root[data-theme="apollo"] .about-mark > span { width: 19px; height: 19px; }
+:root[data-theme="apollo"] .nav-item.active { background: var(--surface-active); color: var(--text-primary); border-color: transparent; }
+:root[data-theme="apollo"] .nav-item.active::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; }
+:root[data-theme="apollo"] .nav-active-mark { width: 3px; height: 3px; border-radius: 0; transform: rotate(45deg); }
+:root[data-theme="apollo"] .capture-mode { position: relative; }
+:root[data-theme="apollo"] .capture-mode.selected { background: var(--surface-active); color: var(--text-primary); box-shadow: none; }
+:root[data-theme="apollo"] .capture-mode.selected::after { content: ""; position: absolute; left: calc(50% - 10px); bottom: 3px; width: 20px; height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; }
+:root[data-theme="apollo"] .primary-button { background: var(--surface-raised); color: var(--text-primary); border-color: var(--border-strong); border-bottom-color: var(--border-selected); }
+:root[data-theme="apollo"] .primary-button:hover { background: var(--surface-hover); border-color: var(--border-selected); }
+:root[data-theme="apollo"] .check-setting input { accent-color: var(--accent); }
+:root[data-theme="apollo"] .switch.on { background: var(--surface-active); box-shadow: inset 0 0 0 1px var(--border-selected); }
+:root[data-theme="apollo"] .switch.on > span { background: var(--text-strong); }
+:root[data-theme="apollo"] .record-button { position: relative; border-color: transparent; border-width: 1px; padding: 8px; }
+:root[data-theme="apollo"] .record-core { position: relative; border-color: var(--border-strong); letter-spacing: .12em; font-size: 11px; }
+.apollo-dial { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); pointer-events: none; }
+.apollo-dial-track { stroke: var(--border); stroke-width: .6; }
+.apollo-dial-ticks { stroke: var(--accent); stroke-width: 1; }
+.apollo-dial-arc { stroke: var(--record-border); stroke-width: 1; }
+:root[data-theme="apollo"] .section-heading::before { content: ""; flex-shrink: 0; width: 6px; height: 6px; box-sizing: border-box; border: 1px solid var(--accent); transform: rotate(45deg); }
+:root[data-theme="apollo"] .section-heading { gap: 9px; }
+:root[data-theme="apollo"] .section-heading > span:first-of-type { position: relative; }
+:root[data-theme="apollo"] .section-heading > span:first-of-type::before { content: ""; position: absolute; left: 0; top: 0; width: min(44px, 100%); height: 1px; background: var(--accent); pointer-events: none; }
+:root[data-theme="apollo"] .capture-options { padding: 5px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+:root[data-theme="apollo"] .check-setting + .check-setting { border-top: 1px solid #ffffff08; }
+:root[data-theme="apollo"] .format-card,
+:root[data-theme="apollo"] .audio-source-card { box-shadow: inset 0 1px #ffffff06, 0 2px 6px #00000030; }
+:root[data-theme="apollo"] .output-location { position: relative; background: var(--surface); }
+:root[data-theme="apollo"] .output-location::before { content: ""; position: absolute; left: 12px; top: -1px; width: 28px; height: 1px; background: var(--accent); pointer-events: none; }
+:root[data-theme="apollo"] .output-location-icon { color: var(--accent); }
+:root[data-theme="apollo"] .format-card { position: relative; }
+:root[data-theme="apollo"] .format-card::after { content: ""; position: absolute; right: 9px; top: 9px; width: 7px; height: 7px; border-top: 1px solid var(--border-selected); border-right: 1px solid var(--border-selected); pointer-events: none; }
+:root[data-theme="apollo"] .nav-item:focus-visible { outline: 1px solid var(--border-strong); outline-offset: 2px; }
+:root[data-theme="apollo"] .dialog-header h2,
+:root[data-theme="apollo"] .settings-dialog h2 { position: relative; padding-bottom: 10px; }
+:root[data-theme="apollo"] .dialog-header h2::after,
+:root[data-theme="apollo"] .settings-dialog h2::after { content: ""; position: absolute; left: 0; bottom: 0; width: 24px; height: 1px; background: var(--accent); pointer-events: none; }
+:root[data-theme="apollo"] .theme-choice.selected { border-color: var(--border-strong); box-shadow: inset 2px 0 var(--accent); }
+:root[data-theme="apollo"] .theme-choice:focus-within { outline: 1px solid var(--border-strong); outline-offset: 2px; }
+:root[data-theme="apollo"] .selected .theme-choice-check { background: transparent; border-color: var(--accent); color: var(--accent); }
+[data-theme="apollo"].theme-preview .theme-preview-sidebar i:first-child { background: var(--surface-active); box-shadow: inset 2px 0 var(--accent); }
