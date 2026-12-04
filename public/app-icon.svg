@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 23 23">
+  <title>轻录 · Casual Record</title>
+  <!-- Same geometry and colors as .brand-mark in the default Obsidian theme. -->
+  <rect width="23" height="23" rx="7" fill="#ededed"/>
+  <circle cx="11.5" cy="11.5" r="4" fill="none" stroke="#171717" stroke-width="2"/>
+</svg>

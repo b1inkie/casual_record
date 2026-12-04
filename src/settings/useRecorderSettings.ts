@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { defaultSettings, type Settings } from "../core/settings";
 import { isThemeId, themeStorageKey } from "../core/themes";
 import {
-  chooseOutputDirectory,
   desktop,
   loadDesktopState,
   saveDesktopSettings,
+  openOutputDirectory,
   type PortableState,
 } from "../desktop/bridge";
 
@@ -18,6 +18,8 @@ export function useRecorderSettings() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [version, setVersion] = useState("0.1.0");
+  const [openingFolder, setOpeningFolder] = useState(false);
+  const folderPending = useRef(false);
   const settingsRef = useRef(defaultSettings);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const saveRevision = useRef(0);
@@ -40,8 +42,9 @@ export function useRecorderSettings() {
     loadDesktopState()
       .then(({ portable: data, version: appVersion }) => {
         if (!active) return;
-        settingsRef.current = data.settings;
-        setSettings(data.settings);
+        const loaded = { ...defaultSettings, ...data.settings };
+        settingsRef.current = loaded;
+        setSettings(loaded);
         setPortable(data);
         setVersion(appVersion);
         setStatus("saved");
@@ -83,14 +86,14 @@ export function useRecorderSettings() {
     });
   }
 
-  async function chooseFolder() {
-    try {
-      const selected = await chooseOutputDirectory(settings.outputDirectory);
-      if (selected !== null) update({ outputDirectory: selected });
-    } catch (reason) {
-      setError(`无法选择文件夹：${String(reason)}`);
-    }
+  async function openFolder(targetDirectory?: string) {
+    if (!desktop || !ready || folderPending.current) return;
+    const directory = targetDirectory ?? settingsRef.current.outputDirectory ?? portable?.defaultOutputDirectory;
+    if (!directory) { setError("无法确定保存位置，请先选择文件夹。"); return; }
+    folderPending.current = true; setOpeningFolder(true); setError("");
+    try { await openOutputDirectory(directory); }
+    catch (reason) { setError(`无法打开文件夹：${String(reason)}`); }
+    finally { folderPending.current = false; setOpeningFolder(false); }
   }
-
-  return { settings, portable, status, ready, error, version, desktop, update, chooseFolder };
+  return { settings, portable, status, ready, error, version, desktop, update, openFolder, openingFolder };
 }

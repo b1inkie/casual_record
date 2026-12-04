@@ -28,9 +28,9 @@ export default function AppLayout({ children, status }: AppLayoutProps) {
   return <div className="app-shell">
     <header className="app-header" onMouseDown={startDrag}>
       <div className="brand"><span className="brand-mark"><span /></span><strong>轻录<span className="brand-en">Casual Record</span></strong><span className="portable-badge">PORTABLE</span></div>
-      <div className="header-actions"><span className="preview-label">界面设计预览</span>{desktop && <div className="window-controls"><button type="button" className="window-button" aria-label="最小化" title="最小化" onClick={() => void getCurrentWindow().minimize()}><Icon name="minimize" size={14} /></button><button type="button" className="window-button window-close" aria-label="关闭" title="关闭" onClick={() => void getCurrentWindow().close()}><Icon name="close" size={14} /></button></div>}</div>
+      <div className="header-actions"><span className="preview-label">{desktop ? "本地录制" : "浏览器预览"}</span>{desktop && <div className="window-controls"><button type="button" className="window-button" aria-label="最小化" title="最小化" onClick={() => void getCurrentWindow().minimize()}><Icon name="minimize" size={14} /></button><button type="button" className="window-button window-close" aria-label="关闭" title="关闭" onClick={() => void getCurrentWindow().close()}><Icon name="close" size={14} /></button></div>}</div>
     </header>
     {children}
-    <footer className="app-footer"><div><span><Icon name="shield" size={12} />本地保存</span><span className="footer-note">前端设计预览 · 录制功能尚未接入</span></div><span className={`save-state ${status === "error" ? "failed" : ""}`}><span />{statusLabels[status]}</span></footer>
+    <footer className="app-footer"><div><span><Icon name="shield" size={12} />本地保存</span><span className="footer-note">{desktop ? "WGC 采集 · Windows 原生编码" : "浏览器仅预览界面 · 请在桌面版录制"}</span></div><span className={`save-state ${status === "error" ? "failed" : ""}`}><span />{statusLabels[status]}</span></footer>
   </div>;
 }

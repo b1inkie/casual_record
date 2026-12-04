@@ -99,6 +99,10 @@ impl PortableStore {
         &self.paths.cache
     }
 
+    pub fn default_output_directory(&self) -> &Path {
+        &self.paths.recordings
+    }
+
     pub fn snapshot(&self) -> Result<PortableState, String> {
         let settings = self
             .settings

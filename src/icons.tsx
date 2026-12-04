@@ -10,6 +10,7 @@ const paths = {
   gear: <><path d="m9 3-.6 2.3-2 .9-2-.6L2 10l1.8 1.6v2.1L2 15.3l2.4 4.1 2-.6 2 .9L9 22h6l.6-2.3 2-.9 2 .6 2.4-4.1-1.8-1.6v-2.1L22 10l-2.4-4.4-2 .6-2-.9L15 3Z" transform="translate(0 -1) scale(1 .96)" /><circle cx="12" cy="11.5" r="3" /></>,
   folder: <path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 2h18" />,
   arrow: <path d="m9 5 7 7-7 7" />,
+  pen: <><path d="m16 3 5 5M3 21l5-1L21 7a2.1 2.1 0 0 0-5-5L3 15z" /><path d="m3 15 5 5" /></>,
   check: <path d="m5 12 4 4L19 6" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
   shield: <><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z" /><path d="m8 12 3 3 5-6" /></>,

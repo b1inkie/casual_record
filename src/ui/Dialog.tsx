@@ -34,7 +34,12 @@ export default function Dialog({ open, onClose, title, description, eyebrow, chi
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    const onCloseEvent = () => { (lastFocus.current?.isConnected ? lastFocus.current : null)?.focus(); onClose(); };
+    const onCloseEvent = () => {
+      // close is queued: a prior session may finish closing after the same dialog reopens.
+      if (dialog.open) return;
+      (lastFocus.current?.isConnected ? lastFocus.current : null)?.focus();
+      onClose();
+    };
     dialog.addEventListener("close", onCloseEvent);
     return () => dialog.removeEventListener("close", onCloseEvent);
   }, [onClose]);

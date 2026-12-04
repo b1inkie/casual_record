@@ -9,6 +9,9 @@
     "test": "scripts\\build-windows.cmd --test",
     "test:ui": "node scripts/test-settings.mjs",
     "test:themes": "node scripts/test-themes.mjs",
+    "test:recording": "node scripts/test-recording.mjs",
+    "test:recording:codecs": "cargo test --locked --manifest-path src-tauri/Cargo.toml synthetic_codec_smoke -- --ignored --nocapture --test-threads=1",
+    "test:recording:native": "cargo test --locked --manifest-path src-tauri/Cargo.toml native_recording_smoke -- --ignored --nocapture --test-threads=1",
     "preview": "vite preview --host 127.0.0.1",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
@@ -19,7 +22,6 @@
   },
   "dependencies": {
     "@tauri-apps/api": "~2.12.0",
-    "@tauri-apps/plugin-dialog": "^2.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

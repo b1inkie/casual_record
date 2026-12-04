@@ -6,3 +6,10 @@ data/
 Recordings/
 *.log
 .DS_Store
+
+# Update private keys and local credentials never belong in source control.
+*.pem
+*.key
+.env
+.env.*
+.casual-update-*/

@@ -20,6 +20,40 @@ pub(crate) enum RateControl {
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub(crate) enum VideoCodec {
+    #[default]
+    H264,
+    H265,
+}
+impl VideoCodec {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::H264 => "H.264",
+            Self::H265 => "H.265",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum EncoderMode {
+    #[default]
+    Auto,
+    Hardware,
+    Software,
+}
+impl EncoderMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Auto => "自动",
+            Self::Hardware => "硬件",
+            Self::Software => "软件",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) enum AudioFormat {
     #[default]
     Aac,
@@ -54,7 +88,13 @@ pub(crate) struct Settings {
     pub microphone: bool,
     pub show_cursor: bool,
     pub frame_rate: u32,
+    #[serde(default)]
+    pub video_codec: VideoCodec,
+    #[serde(default)]
+    pub encoder_mode: EncoderMode,
     pub quality: String,
+    #[serde(default)]
+    pub quality_value: Option<u32>,
     pub rate_control: RateControl,
     pub bitrate: u32,
     pub audio_format: AudioFormat,
@@ -64,13 +104,24 @@ pub(crate) struct Settings {
     pub output_directory: Option<PathBuf>,
     #[serde(default)]
     pub user_presets: Vec<UserPreset>,
+    pub record_hotkey: String,
+    pub pause_hotkey: String,
+    pub hotkey_enabled: bool,
+    pub pause_hotkey_enabled: bool,
+    pub auto_stop: crate::recording::auto_stop::Options,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct OutputParams {
     pub frame_rate: u32,
+    #[serde(default)]
+    pub video_codec: VideoCodec,
+    #[serde(default)]
+    pub encoder_mode: EncoderMode,
     pub quality: String,
+    #[serde(default)]
+    pub quality_value: Option<u32>,
     pub rate_control: RateControl,
     pub bitrate: u32,
     pub audio_format: AudioFormat,
@@ -88,7 +139,10 @@ impl Default for Settings {
             microphone: false,
             show_cursor: true,
             frame_rate: 30,
+            video_codec: VideoCodec::H264,
+            encoder_mode: EncoderMode::Auto,
             quality: "balanced".into(),
+            quality_value: None,
             rate_control: RateControl::Quality,
             bitrate: 12_000_000,
             audio_format: AudioFormat::Aac,
@@ -97,13 +151,27 @@ impl Default for Settings {
             audio_sample_rate: 44_100,
             output_directory: None,
             user_presets: Vec::new(),
+            record_hotkey: "F9".into(),
+            pause_hotkey: "F10".into(),
+            hotkey_enabled: true,
+            pause_hotkey_enabled: true,
+            auto_stop: crate::recording::auto_stop::Options::default(),
         }
     }
 }
 
 impl Settings {
+    pub fn effective_quality(&self) -> u32 {
+        self.quality_value.unwrap_or(match self.quality.as_str() {
+            "compact" => 55,
+            "high" => 90,
+            _ => 75,
+        })
+    }
     pub fn validate(&self) -> Result<(), String> {
         self.validate_output()?;
+        self.auto_stop.validate()?;
+        crate::hotkey::validate_pair(&self.record_hotkey, &self.pause_hotkey)?;
         if let Some(path) = &self.output_directory {
             if !path.is_absolute() {
                 return Err("保存位置必须是绝对路径。".into());
@@ -126,7 +194,10 @@ impl Settings {
     fn validate_output(&self) -> Result<(), String> {
         OutputParams {
             frame_rate: self.frame_rate,
+            video_codec: self.video_codec.clone(),
+            encoder_mode: self.encoder_mode,
             quality: self.quality.clone(),
+            quality_value: self.quality_value,
             rate_control: self.rate_control.clone(),
             bitrate: self.bitrate,
             audio_format: self.audio_format.clone(),
@@ -164,6 +235,9 @@ impl OutputParams {
         if !["compact", "balanced", "high"].contains(&self.quality.as_str()) {
             return Err("不支持的画质选项。".into());
         }
+        if self.quality_value.is_some_and(|value| value > 100) {
+            return Err("品质值必须是 0–100 之间的整数。".into());
+        }
         Ok(())
     }
 }
@@ -171,7 +245,132 @@ impl OutputParams {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn encoder_modes_default_migrate_validate_and_roundtrip_with_presets() {
+        let legacy: Settings =
+            serde_json::from_str(r#"{"frameRate":40,"videoCodec":"h265"}"#).unwrap();
+        assert_eq!(legacy.encoder_mode, EncoderMode::Auto);
+        for (name, mode) in [
+            ("auto", EncoderMode::Auto),
+            ("hardware", EncoderMode::Hardware),
+            ("software", EncoderMode::Software),
+        ] {
+            let mut value = serde_json::to_value(&legacy).unwrap();
+            value["encoderMode"] = serde_json::json!(name);
+            value["name"] = serde_json::json!("Backend preset");
+            value["createdAt"] = serde_json::json!(1);
+            let preset: UserPreset = serde_json::from_value(value.clone()).unwrap();
+            assert_eq!(preset.params.encoder_mode, mode);
+            assert!(preset.params.validate().is_ok());
+            let mut saved = legacy.clone();
+            saved.encoder_mode = mode;
+            saved.user_presets.push(preset);
+            assert!(saved.validate().is_ok());
+            let serialized = serde_json::to_value(&saved).unwrap();
+            assert_eq!(serialized["encoderMode"], name);
+            assert_eq!(serialized["userPresets"][0]["encoderMode"], name);
+            assert_eq!(
+                serde_json::from_value::<Settings>(serialized).unwrap(),
+                saved
+            );
+            value.as_object_mut().unwrap().remove("encoderMode");
+            let old: UserPreset = serde_json::from_value(value).unwrap();
+            assert_eq!(old.params.encoder_mode, EncoderMode::Auto);
+        }
+        assert!(serde_json::from_str::<Settings>(r#"{"encoderMode":"nvenc"}"#).is_err());
+    }
+    #[test]
+    fn video_codecs_default_migrate_and_persist_in_presets() {
+        let legacy: Settings = serde_json::from_str(r#"{"frameRate":40}"#).unwrap();
+        assert_eq!(legacy.video_codec, VideoCodec::H264);
+        for name in ["h264", "h265"] {
+            let mut value = serde_json::to_value(&legacy).unwrap();
+            value["videoCodec"] = serde_json::json!(name);
+            let settings: Settings = serde_json::from_value(value.clone()).unwrap();
+            assert!(settings.validate().is_ok());
+            assert_eq!(serde_json::to_value(&settings).unwrap()["videoCodec"], name);
+            let mut params = value.as_object().unwrap().clone();
+            for field in [
+                "mode",
+                "theme",
+                "systemAudio",
+                "microphone",
+                "showCursor",
+                "outputDirectory",
+                "userPresets",
+                "recordHotkey",
+                "pauseHotkey",
+                "hotkeyEnabled",
+                "pauseHotkeyEnabled",
+            ] {
+                params.remove(field);
+            }
+            params.insert("name".into(), serde_json::json!("Codec test"));
+            params.insert("createdAt".into(), serde_json::json!(1));
+            let preset: UserPreset =
+                serde_json::from_value(serde_json::Value::Object(params.clone())).unwrap();
+            assert!(preset.params.validate().is_ok());
+            assert_eq!(serde_json::to_value(preset).unwrap()["videoCodec"], name);
+            params.remove("videoCodec");
+            let old: UserPreset =
+                serde_json::from_value(serde_json::Value::Object(params)).unwrap();
+            assert_eq!(old.params.video_codec, VideoCodec::H264);
+        }
+        assert!(serde_json::from_str::<Settings>(r#"{"videoCodec":"unknown"}"#).is_err());
+    }
 
+    #[test]
+    fn quality_values_migrate_validate_and_round_trip() {
+        for (name, value) in [("compact", 55), ("balanced", 75), ("high", 90)] {
+            let legacy: Settings =
+                serde_json::from_value(serde_json::json!({"quality":name})).unwrap();
+            assert_eq!(legacy.effective_quality(), value);
+        }
+        for value in [0, 42, 55, 75, 90, 100] {
+            let settings: Settings =
+                serde_json::from_value(serde_json::json!({"quality":"high","qualityValue":value}))
+                    .unwrap();
+            assert!(settings.validate().is_ok());
+            assert_eq!(settings.effective_quality(), value);
+            let back: Settings =
+                serde_json::from_value(serde_json::to_value(&settings).unwrap()).unwrap();
+            assert_eq!(back, settings);
+        }
+        let invalid: Settings =
+            serde_json::from_value(serde_json::json!({"qualityValue":101})).unwrap();
+        assert!(invalid.validate().is_err());
+        for value in [serde_json::json!(-1), serde_json::json!(42.5)] {
+            assert!(
+                serde_json::from_value::<Settings>(serde_json::json!({"qualityValue":value}))
+                    .is_err()
+            );
+        }
+    }
+    #[test]
+    fn hotkeys_migrate_persist_and_validate() {
+        let legacy: Settings = serde_json::from_str(r#"{"frameRate":60}"#).unwrap();
+        assert_eq!(legacy.record_hotkey, "F9");
+        assert_eq!(legacy.pause_hotkey, "F10");
+        assert!(legacy.hotkey_enabled && legacy.pause_hotkey_enabled);
+        assert_eq!(Settings::default().pause_hotkey, "F10");
+        // Explicit saved bindings remain user preferences, even if they match an old default.
+        let saved: Settings = serde_json::from_str(r#"{"pauseHotkey":"Shift+F12"}"#).unwrap();
+        assert_eq!(saved.pause_hotkey, "Shift+F12");
+        assert!(saved.validate().is_ok());
+        let mut custom = legacy;
+        custom.record_hotkey = "Ctrl+Alt+R".into();
+        custom.pause_hotkey = "Ctrl+Shift+P".into();
+        custom.hotkey_enabled = false;
+        assert!(custom.validate().is_ok());
+        assert_eq!(
+            serde_json::from_value::<Settings>(serde_json::to_value(&custom).unwrap()).unwrap(),
+            custom
+        );
+        custom.pause_hotkey = custom.record_hotkey.clone();
+        assert!(custom.validate().is_err());
+        custom.pause_hotkey = "Win+R".into();
+        assert!(custom.validate().is_err());
+    }
     #[test]
     fn defaults_keep_the_existing_frontend_contract() {
         let settings = Settings::default();
