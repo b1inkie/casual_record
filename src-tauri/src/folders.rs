@@ -213,8 +213,10 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["alpha", "Zulu", "录制 & 演示"]
         );
-        assert_eq!(list.path, Some(temp.0.clone()));
-        assert_eq!(list.parent, temp.0.parent().map(Path::to_path_buf));
+        // Windows TEMP may use an 8.3 alias (RUNNER~1) while browse returns its long path.
+        let canonical = display_path(fs::canonicalize(&temp.0).unwrap());
+        assert_eq!(list.path, Some(canonical.clone()));
+        assert_eq!(list.parent, canonical.parent().map(Path::to_path_buf));
         assert_eq!(fs::read(temp.0.join("video.mp4")).unwrap(), b"untouched");
     }
     #[test]

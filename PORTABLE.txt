@@ -1,4 +1,4 @@
-轻录 Casual Record — Windows 便携版 0.1.0
+轻录 Casual Record — Windows 便携版 0.1.1
 
 运行方式
 1. 将压缩包完整解压到有写入权限的目录。
