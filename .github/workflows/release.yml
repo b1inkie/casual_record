@@ -36,20 +36,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-portable.ps1 -SkipBuild
           if ($LASTEXITCODE -ne 0) { throw 'Portable packaging failed' }
-          Copy-Item src-tauri/target/release/casual-record.exe release/CasualRecord-windows-x64.exe
       - name: Sign update manifest
         shell: pwsh
         env:
           CASUAL_RECORD_UPDATE_PRIVATE_KEY: ${{ secrets.CASUAL_RECORD_UPDATE_PRIVATE_KEY }}
         run: |
-          node scripts/create-update-manifest.mjs --exe release/CasualRecord-windows-x64.exe --out release --notes CHANGELOG.md
+          node scripts/create-update-manifest.mjs --zip release/CasualRecord-portable-x64.zip --out release --notes CHANGELOG.md
           if ($LASTEXITCODE -ne 0) { throw 'Update signing failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: CasualRecord-windows-x64
           path: |
             release/CasualRecord-portable-x64.zip
-            release/CasualRecord-windows-x64.exe
             release/update.json
             release/update.json.sig
       - name: Publish stable tagged release
@@ -60,5 +58,5 @@ jobs:
         run: |
           gh release view '${{ github.ref_name }}' *> $null
           if ($LASTEXITCODE -eq 0) { throw 'Release already exists; published versions must never be overwritten.' }
-          gh release create '${{ github.ref_name }}' --verify-tag --title '轻录 ${{ github.ref_name }}' --notes-file CHANGELOG.md release/CasualRecord-portable-x64.zip release/CasualRecord-windows-x64.exe release/update.json release/update.json.sig
+          gh release create '${{ github.ref_name }}' --verify-tag --title '轻录 ${{ github.ref_name }}' --notes-file CHANGELOG.md release/CasualRecord-portable-x64.zip release/update.json release/update.json.sig
           if ($LASTEXITCODE -ne 0) { throw 'Release upload failed' }

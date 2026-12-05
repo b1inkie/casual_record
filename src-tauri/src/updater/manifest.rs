@@ -79,10 +79,12 @@ impl SignedManifest {
             || !url.path().starts_with(&prefix)
             || url.query().is_some()
             || url.fragment().is_some()
-            || url
-                .path()
-                .strip_prefix(&prefix)
-                .is_none_or(|name| name != "CasualRecord-windows-x64.exe")
+            || url.path().strip_prefix(&prefix).is_none_or(|name| {
+                !matches!(
+                    name,
+                    "CasualRecord-portable-x64.zip" | "CasualRecord-windows-x64.exe"
+                )
+            })
         {
             return Err("更新必须来自指定仓库的正式 Release。".into());
         }
@@ -98,45 +100,67 @@ impl SignedManifest {
                 > Version::parse(current).map_err(|e| e.to_string())?,
         )
     }
+    pub fn is_zip(&self) -> bool {
+        self.manifest
+            .url
+            .ends_with("/CasualRecord-portable-x64.zip")
+    }
     pub fn verify_file(&self, path: &std::path::Path) -> Result<(), String> {
+        self.verified_payload(path).map(|_| ())
+    }
+    fn verified_payload(&self, path: &std::path::Path) -> Result<Vec<u8>, String> {
         use std::io::Read;
-        let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+        let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
         if file.metadata().map_err(|e| e.to_string())?.len() != self.manifest.size {
             return Err("更新文件长度不符，已拒绝安装。".into());
         }
-        let mut hash = Sha256::new();
-        let mut buffer = [0; 64 * 1024];
-        loop {
-            let n = file.read(&mut buffer).map_err(|e| e.to_string())?;
-            if n == 0 {
-                break;
-            }
-            hash.update(&buffer[..n]);
-        }
-        if format!("{:x}", hash.finalize()) != self.manifest.sha256.to_lowercase() {
+        let mut bytes = Vec::new();
+        file.take(MAX_ARTIFACT + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|e| e.to_string())?;
+        if bytes.len() as u64 != self.manifest.size
+            || format!("{:x}", Sha256::digest(&bytes)) != self.manifest.sha256.to_lowercase()
+        {
             return Err("更新文件 SHA-256 校验失败，已拒绝安装。".into());
         }
-        // Check a PE x64 executable rather than trusting a filename/content type.
-        use std::io::{Seek, SeekFrom};
-        file.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
-        let mut dos = [0; 64];
-        file.read_exact(&mut dos).map_err(|e| e.to_string())?;
-        if &dos[..2] != b"MZ" {
-            return Err("更新文件不是 Windows 程序。".into());
-        }
-        let offset = u32::from_le_bytes(dos[60..64].try_into().unwrap()) as u64;
-        if offset > self.manifest.size.saturating_sub(6) {
-            return Err("更新文件 PE 头损坏。".into());
-        }
-        file.seek(SeekFrom::Start(offset))
-            .map_err(|e| e.to_string())?;
-        let mut pe = [0; 6];
-        file.read_exact(&mut pe).map_err(|e| e.to_string())?;
-        if &pe[..4] != b"PE\0\0" || u16::from_le_bytes(pe[4..].try_into().unwrap()) != 0x8664 {
-            return Err("更新文件不是 Windows x64 程序。".into());
-        }
-        Ok(())
+        let payload = if self.is_zip() {
+            super::package::executable(&bytes)?
+        } else {
+            bytes
+        };
+        validate_pe(&payload)?;
+        Ok(payload)
     }
+    pub fn prepare_payload(&self, stage: &std::path::Path) -> Result<(), String> {
+        use std::io::Write;
+        if !self.is_zip() {
+            return self.verify_file(&stage.join("next.exe"));
+        }
+        // The helper re-verifies and extracts from the signed archive, not an untrusted
+        // EXE left by the parent. Never write package README/data into the user's folder.
+        let payload = self.verified_payload(&stage.join("package.zip"))?;
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(stage.join("next.exe"))
+            .map_err(|e| format!("无法准备便携更新程序：{e}"))?;
+        file.write_all(&payload).map_err(|e| e.to_string())?;
+        file.sync_all().map_err(|e| e.to_string())
+    }
+}
+
+fn validate_pe(bytes: &[u8]) -> Result<(), String> {
+    if bytes.len() < 64 || &bytes[..2] != b"MZ" {
+        return Err("更新文件不是 Windows 程序。".into());
+    }
+    let offset = u32::from_le_bytes(bytes[60..64].try_into().unwrap()) as usize;
+    let pe = bytes
+        .get(offset..offset.saturating_add(6))
+        .ok_or("更新文件 PE 头损坏。")?;
+    if &pe[..4] != b"PE\0\0" || u16::from_le_bytes(pe[4..].try_into().unwrap()) != 0x8664 {
+        return Err("更新文件不是 Windows x64 程序。".into());
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -182,5 +206,79 @@ mod tests {
         assert!(m
             .verify_file(std::path::Path::new("nonexistent-update-test.exe"))
             .is_err());
+    }
+    #[test]
+    fn signed_zip_is_verified_before_extracting_only_the_exe() {
+        use std::{
+            fs,
+            io::{Cursor, Write},
+        };
+        let mut pe = vec![0u8; 2048];
+        pe[..2].copy_from_slice(b"MZ");
+        pe[60..64].copy_from_slice(&128u32.to_le_bytes());
+        pe[128..134].copy_from_slice(b"PE\0\0\x64\x86");
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        zip.start_file(
+            "CasualRecord-portable-x64/CasualRecord.exe",
+            zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored),
+        )
+        .unwrap();
+        zip.write_all(&pe).unwrap();
+        zip.start_file(
+            "CasualRecord-portable-x64/README.txt",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        zip.write_all(b"readme").unwrap();
+        let bytes = zip.finish().unwrap().into_inner();
+        let key = SigningKey::from_bytes(&[42; 32]);
+        let value=Manifest{version:"0.2.0".into(),notes:"zip".into(),published_at:"2026-01-01".into(),platform:"windows-x86_64".into(),url:"https://github.com/b1inkie/casual_record/releases/download/v0.2.0/CasualRecord-portable-x64.zip".into(),size:bytes.len()as u64,sha256:format!("{:x}",Sha256::digest(&bytes))};
+        let raw = serde_json::to_vec(&value).unwrap();
+        let signature = STANDARD.encode(key.sign(&raw).to_bytes());
+        let signed = SignedManifest::parse(
+            raw,
+            signature,
+            &STANDARD.encode(key.verifying_key().as_bytes()),
+            "b1inkie/casual_record",
+        )
+        .unwrap();
+        let stage = std::env::temp_dir().join(format!(
+            "casual-zip-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&stage).unwrap();
+        let archive = stage.join("package.zip");
+        fs::write(&archive, &bytes).unwrap();
+        assert!(signed.is_zip());
+        signed.verify_file(&archive).unwrap();
+        signed.prepare_payload(&stage).unwrap();
+        assert_eq!(fs::read(stage.join("next.exe")).unwrap(), pe);
+        assert!(!stage.join("README.txt").exists());
+        assert!(!stage.join("CasualRecord-portable-x64").exists());
+        assert!(
+            signed.prepare_payload(&stage).is_err(),
+            "never overwrite an already staged EXE"
+        );
+        let mut corrupt = bytes;
+        corrupt[40] ^= 1;
+        fs::write(&archive, corrupt).unwrap();
+        assert!(signed.verify_file(&archive).is_err());
+        fs::remove_dir_all(stage).unwrap();
+    }
+    #[test]
+    fn rejects_invalid_and_wrong_architecture_payloads() {
+        for bytes in [vec![], vec![0; 2048]] {
+            assert!(validate_pe(&bytes).is_err());
+        }
+        let mut pe = vec![0; 2048];
+        pe[..2].copy_from_slice(b"MZ");
+        pe[60..64].copy_from_slice(&128u32.to_le_bytes());
+        pe[128..134].copy_from_slice(b"PE\0\0\x4c\x01");
+        assert!(validate_pe(&pe).is_err());
     }
 }

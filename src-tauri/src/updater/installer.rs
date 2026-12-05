@@ -158,12 +158,15 @@ pub fn helper() -> Result<(), String> {
     let payload = stage.join("next.exe");
     let backup = stage.join("previous.exe");
     regular(&target)?;
-    regular(&payload)?;
     let signed = read_signed(&stage)?;
     if !signed.newer_than(env!("CARGO_PKG_VERSION"))? {
         return Err("拒绝安装旧版本或同版本。".into());
     }
-    signed.verify_file(&payload)?;
+    if signed.is_zip() {
+        regular(&stage.join("package.zip"))?;
+    }
+    signed.prepare_payload(&stage)?;
+    regular(&payload)?;
     // Open a process handle BEFORE readiness, preventing PID-reuse races.
     let parent = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, request.parent_pid) }
         .map_err(|e| format!("无法确认旧程序状态：{e}"))?;

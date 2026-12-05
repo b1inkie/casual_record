@@ -1,5 +1,6 @@
 mod installer;
 mod manifest;
+mod package;
 
 use manifest::{config, SignedManifest, MAX_ARTIFACT};
 use serde::Serialize;
@@ -192,7 +193,11 @@ impl Updater {
             {
                 return Err("服务器文件长度与签名清单不一致。".into());
             }
-            let payload = stage.join("next.exe");
+            let payload = stage.join(if signed.is_zip() {
+                "package.zip"
+            } else {
+                "next.exe"
+            });
             let mut output = fs::OpenOptions::new()
                 .create_new(true)
                 .write(true)
