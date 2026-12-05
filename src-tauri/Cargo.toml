@@ -1,6 +1,6 @@
 [package]
 name = "casual-record"
-version = "0.1.2"
+version = "0.1.3"
 description = "A lightweight, portable Windows screen recorder"
 authors = []
 edition = "2021"

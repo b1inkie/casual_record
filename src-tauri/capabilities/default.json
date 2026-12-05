@@ -3,5 +3,5 @@
   "identifier": "main-window",
   "description": "Main window: app metadata and frameless-window drag/minimize/close. Folder browsing uses app commands.",
   "windows": ["main"],
-  "permissions": ["core:default", "core:window:allow-start-dragging"]
+  "permissions": ["core:default", "core:window:allow-start-dragging", "core:window:allow-minimize", "core:window:allow-close"]
 }

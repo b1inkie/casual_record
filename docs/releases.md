@@ -31,18 +31,31 @@ GitHub Actions Secret：`CASUAL_RECORD_UPDATE_PRIVATE_KEY`，值为完整 PEM �
 
 1. 在 dev 模式完成测试；修改 `package.json`、`package-lock.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`、`src-tauri/tauri.conf.json` 版本并更新 `CHANGELOG.md`。
 2. 提交并推送 `main`，确认 CI 签名 Secret 与内置公钥匹配。
-3. 明确确认发版后打 `vX.Y.Z` 标签并推送。`.github/workflows/release.yml` 在 Windows runner 跑 Rust 和前端测试，构建真正 release EXE、干净 ZIP，生成签名清单，发布附件。版本必须与 tag 相符；已存在 Release 不覆盖。
+3. 明确确认发版后优先使用本机缓存构建 `npm run portable`，签名、校验后上传 Release（先草稿、完整附件校验通过再发布）。云端 Windows 构建作为备选；`vX.Y.Z` 推送会触发 `.github/workflows/release.yml`，本地发布时需取消重复任务，避免竞争。版本与标签必须一致，已发布附件不覆盖。
 4. 附件仅为：`CasualRecord-portable-x64.zip`、`update.json`、`update.json.sig`；唯一给用户下载的软件包是 ZIP，后两项供更新器使用。
 5. 手动 `workflow_dispatch` 只构建并上传 Actions artifact，不发布正式 Release。
-6. 在真实旧版便携目录完成升级，核对配置、录像和新版本。只用 dev 模拟 UI 或临时替换助手，不可声称已完成真实线上升级。
+6. 在隔离便携目录完成原生端到端升级：实际检查、HTTPS 下载、签名验证、退出替换、重启和配置/录像比对。无需等待未来版本：可构建同一更新代码的低版本测试副本，升级到当前真实 GitHub Release。不发布假版本、不放宽 TLS/签名/来源校验；报告明确区分“降版本测试副本”与历史正式程序，不能把助手测试或 mock IPC 当作完整验收。
 
 本地签名清单：将私钥仅通过进程环境传入 `CASUAL_RECORD_UPDATE_PRIVATE_KEY`，执行 `node scripts/create-update-manifest.mjs --zip PATH --out release/update --notes CHANGELOG.md`。该命令签的是完整便携 ZIP，不代替正式构建，不覆盖用户录像。
 
-兼容性：v0.1.1 已发布的程序仅接受 EXE 更新 URL，无法识别 ZIP 协议；需手动下载 ZIP、关闭程序并只替换 EXE 一次，之后可按 ZIP 协议自动更新。历史 Release 不改写，避免破坏已签名清单的对应关系；新的 Release 不再挂独立 EXE。
+本地发布入口：已完成回归并提交后，运行 `npm run portable`；为提交建立对应标签并推送，再执行 `node scripts/publish-local-release.mjs vX.Y.Z`。脚本会取消该标签重复的云端任务，校验本地 EXE 版本/ZIP 内容、沿用原签名密钥，先上传草稿的三个附件再发布。随后执行 `node scripts/verify-published-release.mjs vX.Y.Z`，重新下载正式附件验签。脚本拒绝覆盖已有 Release，不输出凭据或私钥。
+
+兼容性：历史 v0.1.1 程序仅接受 EXE 更新 URL，无法识别 ZIP 协议；需手动下载 ZIP、关闭程序并只替换 EXE 一次，之后可按 ZIP 协议自动更新。用户要求只保留当前下载入口，v0.1.1 Release 及附件已删除，源码提交和标签保留。新的 Release 不再挂独立 EXE。
 
 ## 测试
 
 - `cargo test --locked --manifest-path src-tauri/Cargo.toml`：签名/来源/版本/回滚/数据保留测试及已有回归。
 - `npm run test:recording`：隔离浏览器 mock IPC 验证更新红点、无更新、确认、下载进度、错误、录制锁定、开发模式禁装和主题布局。
 - `node scripts/test-portable-update.mjs`：临时自建 x64 测试程序，通过真实助手测试 ZIP 成功替换、签名错误、文件哈希错误、启动失败恢复、额外配置文件拒绝、暂存 EXE 注入拒绝及历史 EXE 协议兼容。需要当前 dev EXE、Windows .NET Framework compiler 和本地签名密钥；测试文件只在 TEMP，绝不替换用户 preview。
-- 测试合成程序不能替代“已发布旧版 → GitHub 真实新版”的完整实机验收；首次 Release 后仍须单独做。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-update-e2e.ps1`：将当前源码与已构建前端复制到被忽略的 `release/qa/update-e2e/source`，只调整副本版本元数据，生成 release 模式低版本程序。更新器、公钥、来源、TLS、签名和辅助进程代码保持不变；不重签正式包、不发布测试 Release。
+- `node scripts/test-published-update.mjs`：在隔离目录运行上述原生程序，透过仅该测试 WebView2 的临时 CDP 端点点击真实前端，检查真实 native IPC、GitHub 更新发现/红点/确认、下载 ZIP、旧进程退出、新程序哈希、健康标记、实际重启版本、配置/预设/录像/缓存标记保留及同版本不再升级。无 mock IPC，不读取系统桌面，不停止用户 preview；报告与日志在 `release/qa/update-e2e/`。目标固定为已验签的 v0.1.2；未来版本复测需先更新目标和预期哈希。
+- 当前宿主以管理员运行时，WebView2 150+ 会忽略 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 的调试端口。本测试通过 `scripts/update-e2e-launcher.cs` 创建普通完整性级别的受限测试进程，保留进程内环境继承，不写 HKLM/HKCU 策略、不启用全局远程调试，也不修改程序的 WebView/更新实现。
+- 七场景助手安全测试与端到端成功路径互补。版本元数据降级副本可以在没有未来 Release 时验证当前完整更新机制，但不能声称历史 v0.1.1 支持 ZIP 协议。
+
+### v0.1.2 原生完整更新验收
+
+`release/qa/update-e2e/result.json` 已记录 **8 项通过**：同一更新代码、仅版本号降为 0.1.1 的 release 模式副本，从 GitHub 真实检查/下载 v0.1.2 ZIP，核对红点与确认界面，真实退出/助手替换/重启，重启后的 EXE SHA-256 与正式附件一致，关于页显示 0.1.2，再检查显示已是最新。配置文件、用户预设、主题、录像/缓存标记和用户 README 保留，用户 preview 未停，隔离测试进程通过 OS 关闭正常退出。此报告不是历史 v0.1.1 ZIP 兼容性声明。
+
+验收另发现正式 v0.1.2 的标题栏最小化/关闭缺少显式 Tauri 权限，这不是更新安装失败。源码已在 `src-tauri/capabilities/default.json` 增加 `allow-minimize` / `allow-close`；旧版下载附件保持不变。端到端更新脚本把这项发布版缺陷单独记录，测试进程通过 OS `WM_CLOSE` 收尾，不把强杀当作正常关闭。用 `scripts/prepare-update-e2e.ps1 -WindowControls` 准备隔离修复构建，再运行 `node scripts/test-native-window-controls.mjs`，实际点击标题栏最小化与关闭的 **4 项验收通过**，进程退出码为 0，报告在 `release/qa/update-e2e/window-controls-result.json`。这项修复尚未包含在现有 v0.1.2 下载包中。
+
+窗口权限修复随 v0.1.3 交付，v0.1.2 可从关于页自动更新。历史验收脚本固定目标为 v0.1.2，原测试记录保留，不将降版本测试副本误称为历史发布程序；后续版本通过发布后正式附件复核和对应原生按钮验收继续验证。
